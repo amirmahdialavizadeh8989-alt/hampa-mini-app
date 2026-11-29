@@ -1,3 +1,4 @@
+
 export async function onRequestPost(context) {
   try {
     const body = await context.request.json();
@@ -5,14 +6,14 @@ export async function onRequestPost(context) {
 
     if (!message || typeof message !== "string" || !message.trim()) {
       return Response.json(
-        { error: "لطفاً یک پیام معتبر وارد کنید." },
+        { error: "پیام معتبر نیست." },
         { status: 400 }
       );
     }
 
     if (!context.env.AI) {
       return Response.json(
-        { error: "اتصال هوش مصنوعی (AI Binding) برقرار نیست." },
+        { error: "اتصال AI برقرار نیست." },
         { status: 500 }
       );
     }
@@ -23,14 +24,14 @@ export async function onRequestPost(context) {
         messages: [
           {
             role: "system",
-            content: "تو دستیار هوشمند حمپا هستی. به زبان فارسی روان، دقیق، محترمانه و مستند پاسخ بده. در موضوعات خبری و سیاسی، میان واقعیت، تحلیل و گمانه‌زنی تفاوت بگذار. خبر یا منبعی را که از آن اطمینان نداری، قطعی بیان نکن. اگر اطلاعات کافی نداری، صادقانه اعلام کن."
+            content: "تو دستیار هوشمند حمپا هستی. فارسی روان، دقیق و محترمانه پاسخ بده."
           },
           {
             role: "user",
             content: message.trim()
           }
         ],
-        max_tokens: 1024
+        max_tokens: 512
       }
     );
 
@@ -40,30 +41,20 @@ export async function onRequestPost(context) {
       result?.output_text ||
       result?.text;
 
-    if (!reply || typeof reply !== "string") {
+    if (!reply) {
       return Response.json(
         {
-          error: "مدل هوش مصنوعی پاسخ متنی تولید نکرد.",
-          debug: {
-            resultType: typeof result,
-            resultKeys: Object.keys(result || {})
-          }
+          error: "خروجی خام مدل: " + JSON.stringify(result)
         },
         { status: 502 }
       );
     }
 
-    return Response.json({
-      success: true,
-      reply: reply
-    });
+    return Response.json({ reply });
 
   } catch (error) {
     return Response.json(
-      {
-        success: false,
-        error: String(error?.message || error)
-      },
+      { error: String(error?.message || error) },
       { status: 500 }
     );
   }
