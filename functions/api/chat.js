@@ -1,11 +1,19 @@
 export async function onRequestPost(context) {
   try {
-    const { message } = await context.request.json();
+    const body = await context.request.json();
+    const message = body?.message;
 
-    if (!message || typeof message !== "string") {
+    if (!message || typeof message !== "string" || !message.trim()) {
       return Response.json(
-        { error: "پیام معتبر نیست." },
+        { error: "لطفاً یک پیام معتبر وارد کنید." },
         { status: 400 }
+      );
+    }
+
+    if (!context.env.AI) {
+      return Response.json(
+        { error: "اتصال هوش مصنوعی (AI Binding) برقرار نیست." },
+        { status: 500 }
       );
     }
 
@@ -15,11 +23,14 @@ export async function onRequestPost(context) {
         messages: [
           {
             role: "system",
-            content: "تو دستیار هوشمند حمپا هستی. به فارسی روان، دقیق و محترمانه پاسخ بده."
+            content: "تو دستیار هوشمند حمپا هستی. به زبان فارسی روان، دقیق، محترمانه و مستند پاسخ بده. در موضوعات خبری و سیاسی، میان واقعیت، تحلیل و گمانه‌زنی تفاوت بگذار. خبر یا منبعی را که از آن اطمینان نداری، قطعی بیان نکن. اگر اطلاعات کافی نداری، صادقانه اعلام کن."
           },
-          { role: "user", content: message }
+          {
+            role: "user",
+            content: message.trim()
+          }
         ],
-        max_tokens: 512
+        max_tokens: 1024
       }
     );
 
@@ -29,18 +40,31 @@ export async function onRequestPost(context) {
       result?.output_text ||
       result?.text;
 
-    if (!reply) {
-      return Response.json({
-        error: "خروجی مدل خالی است.",
-        debug: Object.keys(result || {})
-      }, { status: 502 });
+    if (!reply || typeof reply !== "string") {
+      return Response.json(
+        {
+          error: "مدل هوش مصنوعی پاسخ متنی تولید نکرد.",
+          debug: {
+            resultType: typeof result,
+            resultKeys: Object.keys(result || {})
+          }
+        },
+        { status: 502 }
+      );
     }
 
-    return Response.json({ reply });
+    return Response.json({
+      success: true,
+      reply: reply
+    });
 
   } catch (error) {
-    return Response.json({
-      error: String(error?.message || error)
-    }, { status: 500 });
+    return Response.json(
+      {
+        success: false,
+        error: String(error?.message || error)
+      },
+      { status: 500 }
+    );
   }
 }
